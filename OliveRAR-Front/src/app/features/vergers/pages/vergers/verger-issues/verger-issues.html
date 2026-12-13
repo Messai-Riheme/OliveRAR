@@ -1,0 +1,213 @@
+<div class="issues-container animate-[fadeIn_0.5s_ease-out]">
+  <!-- Header Filter Bar -->
+  <div class="search-container">
+    <div class="flex items-center text-gray-400">
+      <span class="material-symbols-outlined text-[20px]">filter_list</span>
+    </div>
+    <div class="flex-1 max-w-xs relative">
+      <input type="text" placeholder="Rechercher par description..." 
+             class="search-input w-full" 
+             [(ngModel)]="filters.description" (input)="applyFilters()">
+    </div>
+
+    <div class="flex flex-wrap items-center gap-3 ml-auto">
+      <select [(ngModel)]="filters.statut" (change)="applyFilters()" class="filter-select w-44">
+        <option value="">Tous les statuts</option>
+        <option value="SIGNALE">Signalé</option>
+        <option value="EN_COURS">En cours</option>
+        <option value="RESOLU">Résolu</option>
+      </select>
+
+      <select [(ngModel)]="filters.type" (change)="applyFilters()" class="filter-select w-44">
+        <option value="">Tous les types</option>
+        <option value="MALADIE">Maladie</option>
+        <option value="IRRIGATION">Irrigation</option>
+        <option value="RAVAGEUR">Ravageur</option>
+        <option value="METEO">Météo</option>
+      </select>
+
+      <button (click)="openCreate()" class="btn-primary-main flex items-center gap-2">
+        Signaler
+      </button>
+    </div>
+  </div>
+
+  <!-- Main Data Table -->
+  <div class="table-wrapper">
+    <div *ngIf="loading" class="p-20 text-center">
+      <div class="inline-block w-8 h-8 border-4 border-olive-200 border-t-olive-600 rounded-full animate-spin mb-4"></div>
+      <p class="text-earth-muted font-bold">Mise à jour...</p>
+    </div>
+
+    <div *ngIf="!loading && (issuesData$ | async) as issues">
+      <table class="modern-table">
+        <thead>
+          <tr>
+            <th>Verger</th>
+            <th>Type</th>
+            <th>Statut</th>
+            <th>Gravité</th>
+            <th class="hidden lg:table-cell">Signalé le</th>
+            <th class="text-right pr-6">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let issue of issues">
+            <td>
+              <div class="flex flex-col">
+                <span class="font-extrabold text-earth-text">{{ getVergerName(issue.vergerId) }}</span>
+              </div>
+            </td>
+            <td>
+              <div class="flex items-center gap-2">
+                <span class="font-bold text-earth-text text-sm uppercase">{{ issue.type }}</span>
+                <span class="text-[10px] text-earth-muted font-bold tracking-widest opacity-60">INCIDENT</span>
+              </div>
+            </td>
+            <td>
+              <span class="status-capsule" [ngClass]="{
+                'status-en-panne': issue.statut === 'SIGNALE',
+                'status-maintenance': issue.statut === 'EN_COURS',
+                'status-disponible': issue.statut === 'RESOLU'
+              }">
+                {{ issue.statut === 'SIGNALE' ? 'Signalé' : (issue.statut === 'EN_COURS' ? 'En cours' : 'Résolu') }}
+              </span>
+            </td>
+            <td>
+              <div class="gravity-badge" [ngClass]="{'gravity-critique': issue.gravite === 'CRITIQUE'}">
+                <span class="material-symbols-outlined text-[16px]">{{ issue.gravite === 'CRITIQUE' ? 'error' : 'warning' }}</span>
+                {{ issue.gravite }}
+              </div>
+            </td>
+            <td class="hidden lg:table-cell text-sm text-earth-muted font-medium">
+              {{ issue.dateSignalement | date:'dd MMM yyyy' }}
+            </td>
+            <td class="pr-6">
+              <div class="action-group">
+                <!-- Edit Button -->
+                <button (click)="openEdit(issue)" class="action-btn btn-edit-soft" title="Modifier">
+                  <span class="material-symbols-outlined text-[18px]">edit</span>
+                </button>
+                
+                <!-- Status Change -->
+                <button *ngIf="canManage" (click)="cycleStatut(issue)" class="action-btn btn-status-soft" title="Changer statut">
+                  <span class="material-symbols-outlined text-[18px]">swap_horiz</span>
+                </button>
+                
+                <!-- Delete Button -->
+                <button (click)="confirmDelete(issue)" class="action-btn btn-delete-soft" title="Supprimer">
+                  <span class="material-symbols-outlined text-[18px]">block</span>
+                </button>
+              </div>
+            </td>
+          </tr>
+
+          <!-- Empty State Row -->
+          <tr *ngIf="issues.length === 0">
+            <td colspan="6" class="p-20 text-center">
+              <div class="w-16 h-16 bg-earth-bg rounded-2xl flex items-center justify-center mx-auto mb-4 border border-earth-border">
+                <span class="material-symbols-outlined text-earth-muted text-3xl">inbox</span>
+              </div>
+              <h4 class="font-extrabold text-earth-text">Aucun signalement</h4>
+              <p class="text-sm text-earth-muted font-medium">Vos vergers semblent être en parfaite santé.</p>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Pagination -->
+  <div class="flex flex-col sm:flex-row items-center justify-between w-full pt-6 pb-2" *ngIf="!loading">
+    <div class="font-medium text-gray-500 mb-4 sm:mb-0">
+      Page <span class="font-bold text-gray-900">1</span> sur 1 — 5 au total
+    </div>
+    <div class="flex items-center gap-2">
+      <button class="px-3 py-1.5 border border-gray-200 rounded-md text-sm font-medium text-gray-400 bg-white flex items-center gap-1 hover:bg-gray-50 transition-colors" disabled>
+        <span class="material-symbols-outlined text-[16px]">chevron_left</span> Précédent
+      </button>
+      <button class="px-3 py-1.5 border border-gray-200 rounded-md text-sm font-medium text-gray-400 bg-white flex items-center gap-1 hover:bg-gray-50 transition-colors" disabled>
+        Suivant <span class="material-symbols-outlined text-[16px]">chevron_right</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Create/Edit Modal (Matching Premium Styles) -->
+  <div *ngIf="showModal" class="fixed inset-0 z-[11000] flex items-center justify-center p-4">
+    <div (click)="closeModal()" class="absolute inset-0 bg-earth-text/30 backdrop-blur-sm"></div>
+    <div class="bg-white rounded-[2rem] w-full max-w-lg relative shadow-2xl border border-earth-border overflow-hidden animate-[fadeIn_0.3s_ease-out]">
+      <div class="bg-olive-700 p-8 text-white relative">
+        <h2 class="text-2xl font-black mb-1">{{ isEditing ? 'Modifier' : 'Signaler' }} l'incident</h2>
+        <p class="text-olive-100 font-medium text-sm">Action requise pour la santé de vos oliviers.</p>
+        <span class="material-symbols-outlined absolute right-8 top-10 text-6xl opacity-10">warning</span>
+      </div>
+
+      <form [formGroup]="issueForm" (ngSubmit)="saveIssue()" class="p-8 space-y-6">
+        <div class="grid grid-cols-2 gap-4">
+          <div class="col-span-2 sm:col-span-1">
+            <label class="block text-[10px] font-black text-earth-muted uppercase tracking-widest mb-2">Verger concerné</label>
+            <select formControlName="vergerId" class="w-full bg-earth-bg border-earth-border rounded-xl px-4 py-3 text-earth-text font-bold focus:ring-2 focus:ring-olive-500 transition-all outline-none">
+              <option value="">Sélectionner</option>
+              <option *ngFor="let v of vergers" [value]="v.id">{{ v.nom }}</option>
+            </select>
+          </div>
+          <div class="col-span-2 sm:col-span-1">
+            <label class="block text-[10px] font-black text-earth-muted uppercase tracking-widest mb-2">Type d'incident</label>
+            <select formControlName="type" class="w-full bg-earth-bg border-earth-border rounded-xl px-4 py-3 text-earth-text font-bold focus:ring-2 focus:ring-olive-500 transition-all outline-none">
+              <option value="">Sélectionner</option>
+              <option value="MALADIE">Maladie</option>
+              <option value="IRRIGATION">Irrigation</option>
+              <option value="RAVAGEUR">Ravageur</option>
+              <option value="METEO">Météo</option>
+              <option value="AUTRE">Autre</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-black text-earth-muted uppercase tracking-widest mb-2">Niveau de gravité</label>
+          <div class="grid grid-cols-3 gap-3">
+            <button type="button" (click)="issueForm.patchValue({gravite: 'FAIBLE'})" 
+                    [class]="issueForm.get('gravite')?.value === 'FAIBLE' ? 'bg-olive-600 text-white shadow-lg' : 'bg-earth-bg text-earth-muted'"
+                    class="py-3 rounded-xl font-bold text-xs transition-all border border-earth-border">Faible</button>
+            <button type="button" (click)="issueForm.patchValue({gravite: 'MOYENNE'})" 
+                    [class]="issueForm.get('gravite')?.value === 'MOYENNE' ? 'bg-harvest-600 text-white shadow-lg' : 'bg-earth-bg text-earth-muted'"
+                    class="py-3 rounded-xl font-bold text-xs transition-all border border-earth-border">Moyenne</button>
+            <button type="button" (click)="issueForm.patchValue({gravite: 'CRITIQUE'})" 
+                    [class]="issueForm.get('gravite')?.value === 'CRITIQUE' ? 'bg-red-600 text-white shadow-lg' : 'bg-earth-bg text-earth-muted'"
+                    class="py-3 rounded-xl font-bold text-xs transition-all border border-earth-border">Critique</button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[10px] font-black text-earth-muted uppercase tracking-widest mb-2">Description de l'incident</label>
+          <textarea formControlName="description" rows="3" placeholder="Décrivez les symptômes observés..."
+                    class="w-full bg-earth-bg border-earth-border rounded-2xl px-4 py-3 text-earth-text font-medium focus:ring-2 focus:ring-olive-500 transition-all outline-none"></textarea>
+        </div>
+
+        <div class="flex gap-4 pt-2">
+          <button type="button" (click)="closeModal()" class="flex-1 py-4 rounded-2xl font-bold text-earth-muted hover:bg-earth-bg transition-colors">Annuler</button>
+          <button type="submit" [disabled]="issueForm.invalid" class="flex-[2] bg-olive-700 text-white rounded-2xl font-black shadow-xl shadow-olive-900/10 hover:bg-olive-800 disabled:opacity-40 transition-all">
+            {{ isEditing ? 'Confirmer les modifications' : 'Enregistrer le signalement' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Delete Modal -->
+  <div *ngIf="showDeleteModal" class="fixed inset-0 z-[12000] flex items-center justify-center p-4">
+    <div (click)="showDeleteModal = false" class="absolute inset-0 bg-earth-text/20 backdrop-blur-sm"></div>
+    <div class="bg-white rounded-[2rem] p-10 max-w-sm w-full relative shadow-2xl border border-red-50 text-center animate-[fadeIn_0.2s_ease-out]">
+      <div class="w-20 h-20 bg-red-50 text-red-600 rounded-3xl flex items-center justify-center mx-auto mb-6 rotate-3">
+        <span class="material-symbols-outlined text-4xl">delete</span>
+      </div>
+      <h3 class="text-2xl font-black text-earth-text mb-2">Supprimer ?</h3>
+      <p class="text-earth-muted font-medium mb-8 text-sm">Cet incident sera définitivement retiré de l'historique.</p>
+      <div class="flex gap-4">
+        <button (click)="showDeleteModal = false" class="flex-1 py-3.5 rounded-xl font-bold text-earth-muted hover:bg-earth-bg transition-colors">Garder</button>
+        <button (click)="deleteIssue()" class="flex-1 py-3.5 rounded-xl font-bold bg-red-600 text-white hover:bg-red-700 shadow-lg shadow-red-200">Supprimer</button>
+      </div>
+    </div>
+  </div>
+</div>

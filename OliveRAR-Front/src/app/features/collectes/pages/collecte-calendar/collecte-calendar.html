@@ -1,0 +1,111 @@
+<div class="flex min-h-screen items-stretch bg-earth-bg">
+  <app-sidebar></app-sidebar>
+
+  <main class="flex-1 p-8">
+
+    <header class="mb-6 flex items-center justify-between">
+      <div>
+        <h1 class="text-3xl font-bold text-earth-text">Calendrier des tournées</h1>
+        <p class="text-sm text-earth-muted">Vue d'ensemble des tournées logistiques et des vergers concernés.</p>
+      </div>
+      <a routerLink="/responsable/tournees"
+        class="inline-flex items-center gap-2 rounded-xl border border-earth-border bg-white px-4 py-2.5 text-sm text-earth-text shadow-sm transition-colors hover:bg-earth-bg">
+        <span class="material-symbols-outlined text-base">list</span>
+        Vue liste
+      </a>
+    </header>
+
+    <div class="mb-5 flex flex-wrap items-center gap-4">
+      <div class="flex items-center gap-1.5">
+        <span class="h-3 w-3 rounded-full bg-[#8a9e3a]"></span>
+        <span class="text-xs text-earth-muted">Planifiée</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="h-3 w-3 rounded-full bg-[#f5b731]"></span>
+        <span class="text-xs text-earth-muted">En cours</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="h-3 w-3 rounded-full bg-[#5f6e27]"></span>
+        <span class="text-xs text-earth-muted">Terminée</span>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <span class="h-3 w-3 rounded-full bg-[#ef4444]"></span>
+        <span class="text-xs text-earth-muted">Annulée</span>
+      </div>
+    </div>
+
+    <div *ngIf="error" class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{ error }}
+    </div>
+
+    <div *ngIf="isLoading" class="flex h-64 items-center justify-center text-earth-muted">
+      <div class="flex items-center gap-2">
+        <div class="h-5 w-5 animate-spin rounded-full border-2 border-olive-600 border-t-transparent"></div>
+        Chargement du calendrier...
+      </div>
+    </div>
+
+    <div *ngIf="!isLoading && !error" class="grid grid-cols-1 gap-6 xl:grid-cols-[1fr_320px]">
+
+      <div class="calendar-card rounded-2xl border border-earth-border bg-white p-4 shadow-sm">
+        <full-calendar [options]="calendarOptions"></full-calendar>
+      </div>
+
+      <aside class="h-fit rounded-2xl border border-earth-border bg-white p-5 shadow-sm">
+        <p class="mb-4 text-xs uppercase tracking-[0.15em] text-earth-muted">Détail de la tournée</p>
+
+        <div *ngIf="selectedEvent; else noSelection">
+          <div class="mb-4 flex items-start justify-between">
+            <h3 class="text-lg font-semibold text-earth-text">{{ selectedEvent.title }}</h3>
+            <button (click)="closeDetail()" class="text-earth-muted hover:text-earth-text">
+              <span class="material-symbols-outlined text-base">close</span>
+            </button>
+          </div>
+
+          <span class="mb-4 inline-block rounded-full px-3 py-1 text-xs font-semibold"
+            [ngClass]="statutBadgeClass(selectedEvent.statut)">
+            {{ formatStatut(selectedEvent.statut) }}
+          </span>
+
+          <div class="mt-3 space-y-4 rounded-xl border border-earth-border bg-earth-bg px-4 py-4 text-sm">
+            <div>
+              <p class="text-xs font-medium text-earth-muted uppercase tracking-wider mb-1">Date prévue</p>
+              <p class="font-semibold text-earth-text">{{ selectedEvent.datePrevue | date:'longDate' }}</p>
+            </div>
+
+            <div>
+              <p class="text-xs font-medium text-earth-muted uppercase tracking-wider mb-2">Vergers concernés</p>
+              <div class="flex flex-wrap gap-1.5">
+                <span *ngFor="let v of selectedEvent.vergerNames"
+                  class="inline-flex items-center gap-1 rounded-md bg-white border border-earth-border px-2 py-1 text-[11px] text-earth-text">
+                  <span class="material-symbols-outlined text-[10px]">forest</span>
+                  {{ v }}
+                </span>
+                <span *ngIf="!selectedEvent.vergerNames.length" class="text-xs italic text-gray-400">Aucun
+                  verger</span>
+              </div>
+            </div>
+
+            <div class="flex items-center gap-2 pt-2 border-t border-earth-border/50">
+              <span class="material-symbols-outlined text-earth-muted">precision_manufacturing</span>
+              <span class="text-earth-text">{{ selectedEvent.resourceCount }} ressource(s) mobilisée(s)</span>
+            </div>
+          </div>
+
+          <a routerLink="/responsable/tournees"
+            class="mt-6 flex w-full items-center justify-center gap-2 rounded-xl bg-olive-600 py-3 text-sm font-medium text-white shadow-sm transition-all hover:bg-olive-700 hover:shadow-md">
+            <span class="material-symbols-outlined text-base">visibility</span>
+            Consulter les détails
+          </a>
+        </div>
+
+        <ng-template #noSelection>
+          <div class="flex flex-col items-center py-10 text-center text-earth-muted">
+            <span class="material-symbols-outlined mb-2 text-4xl text-earth-border">touch_app</span>
+            <p class="text-sm">Cliquez sur un événement du calendrier pour en voir les détails.</p>
+          </div>
+        </ng-template>
+      </aside>
+
+    </div>
+  </main>
+</div>

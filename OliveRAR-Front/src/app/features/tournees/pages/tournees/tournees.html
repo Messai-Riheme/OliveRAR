@@ -1,0 +1,527 @@
+<div class="flex min-h-screen items-stretch bg-earth-bg">
+
+
+  <app-sidebar></app-sidebar>
+
+  <main class="flex-1 p-8">
+    <header class="mb-6 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
+      <div>
+        <h1 class="text-3xl font-bold text-earth-text">Gestion des tournées</h1>
+        <p class="text-sm text-earth-muted">Tournées multi-collectes avec ressources communes héritées par les collectes.</p>
+      </div>
+      <div class="flex gap-2">
+        <a routerLink="/responsable/tournees/calendrier"
+          class="inline-flex items-center justify-center gap-2 self-start rounded-xl border border-earth-border bg-white px-4 py-2.5 text-earth-text shadow-sm transition-colors hover:bg-earth-bg">
+          <span class="material-symbols-outlined text-base">calendar_month</span>
+          Calendrier
+        </a>
+        <button *ngIf="canEdit" type="button" (click)="openCreateForm()"
+          class="inline-flex items-center justify-center gap-2 self-start rounded-xl bg-olive-600 px-4 py-2.5 text-white shadow-sm transition-colors hover:bg-olive-700">
+          <span class="material-symbols-outlined text-base">route</span>
+          Ajouter une tournée
+        </button>
+      </div>
+    </header>
+
+    <form [formGroup]="filterForm" class="mb-6 flex flex-wrap items-center gap-4 rounded-xl border border-earth-border bg-white p-4 shadow-sm">
+      <div class="flex items-center gap-2 text-sm font-medium text-earth-text">
+        <span class="material-symbols-outlined text-earth-muted">filter_list</span> Filtrer par :
+      </div>
+      <input type="text" formControlName="search" (input)="onFilterChange()" placeholder="Nom de la tournée"
+        class="rounded-lg border border-earth-border bg-earth-bg/50 px-3 py-2 text-sm text-earth-text outline-none focus:border-olive-500 focus:ring-1 focus:ring-olive-500">
+      <select formControlName="statutReservation" (change)="onFilterChange()"
+        class="rounded-lg border border-earth-border bg-earth-bg/50 px-3 py-2 text-sm text-earth-text outline-none focus:border-olive-500 focus:ring-1 focus:ring-olive-500">
+        <option value="">Tous les statuts</option>
+        <option *ngFor="let statutReservation of statuses" [value]="statutReservation">{{ formatStatus(statutReservation) }}</option>
+      </select>
+    </form>
+
+    <div *ngIf="error" class="mb-4 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{{ error }}</div>
+
+    <div *ngIf="isLoading" class="my-4 flex items-center gap-2 text-sm text-earth-muted">
+      <div class="h-4 w-4 animate-spin rounded-full border-2 border-olive-600 border-t-transparent"></div>
+      Mise à jour de la liste...
+    </div>
+
+    <div *ngIf="!isLoading" class="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+      <div *ngFor="let tournee of tournees" class="rounded-xl border border-earth-border bg-white p-4 shadow-sm transition-shadow hover:shadow-md">
+        <div class="flex items-start justify-between gap-4">
+          <div class="min-w-0">
+            <p class="font-semibold text-earth-text">{{ tournee.name }}</p>
+            <p class="text-sm text-earth-muted">{{ formatStatus(tournee.status) }}</p>
+            <p class="mt-2 text-sm text-earth-muted">{{ tournee.collecteIds.length }} collectes associées</p>
+            <p class="mt-1 text-sm text-earth-muted">Début : {{ tournee.plannedStartTime | date:'short' }}</p>
+            <p class="text-sm text-earth-muted">Fin : {{ tournee.plannedEndTime | date:'short' }}</p>
+            <p class="mt-2 text-sm text-earth-muted flex flex-wrap gap-1">
+              <span class="font-medium">Ressources :</span>
+              <span *ngFor="let aff of getMachineAffectations(tournee.affectations || []); let last = last" class="text-olive-700">
+                {{ resourceLabel(aff.cibleId, aff) }}{{ !last ? ',' : '' }}
+              </span>
+              <span *ngIf="!getMachineAffectations(tournee.affectations || []).length" class="italic text-gray-400">Aucune</span>
+            </p>
+            <p class="text-sm text-earth-muted">Ouvriers mobilisés : {{ tournee.equipe?.length || 0 }}</p>
+          </div>
+
+          <div class="flex gap-2">
+            <button (click)="viewDetails(tournee)" class="flex h-9 w-9 items-center justify-center rounded-lg bg-sky-50 text-sky-700 transition-colors hover:bg-sky-100" title="Détails">
+              <span class="material-symbols-outlined text-base">visibility</span>
+            </button>
+            <button *ngIf="canEdit" (click)="startEdit(tournee)" class="flex h-9 w-9 items-center justify-center rounded-lg bg-olive-50 text-olive-700 transition-colors hover:bg-olive-100" title="Modifier">
+              <span class="material-symbols-outlined text-base">edit</span>
+            </button>
+            <button *ngIf="canEdit" (click)="openDeleteModal(tournee)" class="flex h-9 w-9 items-center justify-center rounded-lg bg-red-50 text-red-700 transition-colors hover:bg-red-100" title="Supprimer">
+              <span class="material-symbols-outlined text-base">delete</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div *ngIf="tournees.length === 0" class="col-span-full rounded-xl border-2 border-dashed border-earth-border py-12 text-center text-earth-muted">
+        Aucune tournée ne correspond aux filtres.
+      </div>
+    </div>
+
+    <div *ngIf="!isLoading && tournees.length > 0" class="mt-6 flex flex-col items-center justify-between gap-4 sm:flex-row">
+      <p class="text-sm text-earth-muted">Page <span class="font-medium text-earth-text">{{ currentPage + 1 }}</span> sur {{ totalPages }} - {{ totalElements }} au total</p>
+      <div class="flex items-center gap-2">
+        <button (click)="previousPage()" [disabled]="currentPage === 0" class="inline-flex items-center gap-1 rounded-lg border border-earth-border bg-white px-4 py-2 transition-colors hover:bg-gray-50 disabled:opacity-50">
+          <span class="material-symbols-outlined text-base">chevron_left</span> Précédent
+        </button>
+        <button (click)="nextPage()" [disabled]="currentPage >= totalPages - 1" class="inline-flex items-center gap-1 rounded-lg border border-earth-border bg-white px-4 py-2 transition-colors hover:bg-gray-50 disabled:opacity-50">
+          Suivant <span class="material-symbols-outlined text-base">chevron_right</span>
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <div *ngIf="showForm" class="fixed inset-0 z-[9998] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm overflow-y-auto">
+    <div class="w-full max-w-5xl rounded-xl border border-earth-border bg-white p-6 shadow-2xl my-auto">
+      <div class="mb-6 flex items-center justify-between">
+        <div>
+          <h2 class="text-xl font-bold text-earth-text">{{ editingId ? 'Modifier une tournée' : 'Créer une tournée' }}</h2>
+          <p class="text-sm text-earth-muted mt-1">Sélection de collectes et affectation des ressources communes de la tournée.</p>
+        </div>
+        <button (click)="cancelForm()" class="flex h-8 w-8 items-center justify-center rounded-lg text-earth-muted transition-colors hover:bg-earth-bg hover:text-earth-text">
+          <span class="material-symbols-outlined text-xl">close</span>
+        </button>
+      </div>
+
+      <form [formGroup]="tourneeForm" (ngSubmit)="submitForm()" class="grid grid-cols-1 gap-4 xl:grid-cols-2">
+        <input formControlName="name" placeholder="Nom de la tournée" class="rounded-lg border border-earth-border px-3 py-2.5 outline-none focus:ring-1 focus:ring-olive-500">
+        <select formControlName="statutReservation" class="rounded-lg border border-earth-border bg-white px-3 py-2.5 outline-none focus:ring-1 focus:ring-olive-500">
+          <option *ngFor="let statutReservation of statuses" [value]="statutReservation">{{ formatStatus(statutReservation) }}</option>
+        </select>
+        <input type="datetime-local" formControlName="plannedStartTime" class="rounded-lg border border-earth-border px-3 py-2.5 outline-none focus:ring-1 focus:ring-olive-500">
+        <input type="datetime-local" formControlName="plannedEndTime" class="rounded-lg border border-earth-border px-3 py-2.5 outline-none focus:ring-1 focus:ring-olive-500">
+
+        <label class="flex items-center gap-3 rounded-lg border border-earth-border px-3 py-2.5 text-sm text-earth-text xl:col-span-2">
+          <input type="checkbox" formControlName="optimizationEnabled">
+          Activer l’option d’optimisation de l’ordre
+        </label>
+
+        <div class="rounded-xl border border-earth-border p-4 xl:col-span-2">
+          <div class="mb-3 flex items-center justify-between">
+            <h3 class="font-semibold text-earth-text">Collectes disponibles</h3>
+            <span class="text-sm text-earth-muted">{{ selectedCollecteIds.size }} sélectionnée(s)</span>
+          </div>
+          <div class="grid grid-cols-1 gap-3 md:grid-cols-2">
+            <label *ngFor="let collecte of collectes"
+              class="flex items-start gap-3 rounded-lg border border-earth-border p-3"
+              [class.opacity-60]="!isCollecteEligible(collecte)">
+              <input type="checkbox"
+                [checked]="isCollecteSelected(collecte.id!)"
+                [disabled]="!isCollecteEligible(collecte)"
+                (change)="toggleCollecte(collecte.id!)">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <p class="font-medium text-earth-text">{{ collecte.name }}</p>
+                  <span *ngIf="collecteHasResources(collecte)" class="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] text-sky-700">
+                    Avec ressources
+                  </span>
+                  <span *ngIf="collecte.tourneeId && collecte.tourneeId !== editingId" class="rounded-full bg-amber-50 px-2 py-0.5 text-[11px] text-amber-700">
+                    Déjà dans une tournée
+                  </span>
+                </div>
+                <p class="text-sm text-earth-muted">{{ collecte.vergerNom }} - {{ collecte.localisation }}</p>
+                <div class="mt-1 flex items-center justify-between gap-2">
+                  <p class="text-xs text-earth-muted">⏰ {{ collecte.datePrevue }}</p>
+                  <div class="flex items-center gap-2">
+                    <button type="button" (click)="openSummaryModal(collecte, currentAssignments)" class="text-[10px] font-bold text-blue-600 hover:underline flex items-center gap-1">
+                      <span class="material-symbols-outlined text-[12px]">visibility</span> Bilan
+                    </button>
+                    <button type="button" (click)="manageSpecificResources(collecte)" class="text-[10px] font-bold text-olive-600 hover:underline flex items-center gap-1">
+                      <span class="material-symbols-outlined text-[12px]">settings</span> Gérer
+                    </button>
+                  </div>
+                </div>
+                <p *ngIf="!isCollecteEligible(collecte)" class="mt-1 text-xs text-red-600">
+                  {{ collecteIneligibilityReason(collecte) }}
+                </p>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <!-- Section Équipe (Dédiée) -->
+        <div class="rounded-xl border border-earth-border p-4 xl:col-span-2 bg-olive-50/20">
+          <div class="mb-3 flex items-center justify-between">
+            <h3 class="font-semibold text-earth-text flex items-center gap-2">
+              <span class="material-symbols-outlined text-olive-600">groups</span>
+              Équipe de la tournée
+            </h3>
+            <span class="text-sm text-earth-muted">{{ selectedOuvrierIds.size }} ouvrier(s) sélectionné(s)</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4">
+            <label *ngFor="let user of dropdownUsers"
+              class="flex items-center gap-2 rounded-lg border border-earth-border bg-white p-2.5 transition-colors hover:bg-earth-bg cursor-pointer"
+              [class.border-olive-500]="selectedOuvrierIds.has(user.id!)"
+              [class.bg-olive-50]="selectedOuvrierIds.has(user.id!)">
+              <input type="checkbox" [checked]="selectedOuvrierIds.has(user.id!)" (change)="toggleOuvrier(user.id!)" class="accent-olive-600">
+              <span class="text-xs font-medium text-earth-text truncate">{{ userLabel(user) }}</span>
+            </label>
+          </div>
+          <p *ngIf="dropdownUsers.length === 0" class="text-center py-4 text-sm text-earth-muted italic">Aucun ouvrier disponible.</p>
+        </div>
+
+        <div *ngIf="isResponsableLogistique" class="rounded-xl border border-earth-border p-4 xl:col-span-2">
+          <div class="mb-3 flex items-center justify-between">
+            <h3 class="font-semibold text-earth-text">Ressources communes</h3>
+            <span class="text-sm text-earth-muted">{{ currentAssignments.length }} affectation(s)</span>
+          </div>
+          <div [formGroup]="assignmentForm" class="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div>
+              <label class="mb-1 block text-xs font-medium text-earth-muted">Unité à affecter</label>
+              <select formControlName="cibleId" class="w-full rounded-lg border border-earth-border bg-white px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-olive-500">
+                <option value="">Choisir une ressource</option>
+                <optgroup label="Unités Mobiles">
+                  <option *ngFor="let res of unites" [value]="res.id">
+                    {{ res.codeUnique }}
+                  </option>
+                </optgroup>
+              </select>
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-medium text-earth-muted">Date et heure de début</label>
+              <input type="datetime-local" formControlName="startTime" class="w-full rounded-lg border border-earth-border px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-olive-500">
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-medium text-earth-muted">Date et heure de fin</label>
+              <input type="datetime-local" formControlName="endTime" class="w-full rounded-lg border border-earth-border px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-olive-500">
+            </div>
+            <div>
+              <label class="mb-1 block text-xs font-medium text-earth-muted">Statut de l'affectation</label>
+              <select formControlName="statutReservation" class="w-full rounded-lg border border-earth-border bg-white px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-olive-500">
+                <option *ngFor="let statutReservation of statuses" [value]="statutReservation">{{ formatStatus(statutReservation) }}</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="mt-4 flex justify-end gap-2">
+            <button *ngIf="editingAssignmentIndex !== null" type="button" (click)="cancelEditAssignment()" class="rounded-lg border border-earth-border px-4 py-2 text-sm text-earth-text transition-colors hover:bg-gray-50">
+              Annuler
+            </button>
+            <button type="button" (click)="addAssignment()" class="rounded-lg bg-olive-600 px-4 py-2 text-sm text-white transition-colors hover:bg-olive-700">
+              {{ editingAssignmentIndex !== null ? 'Mettre à jour' : 'Ajouter l\'affectation' }}
+            </button>
+          </div>
+
+          <div *ngIf="currentAssignments.length" class="mt-4 space-y-2">
+            <div *ngFor="let assignment of currentAssignments; let i = index" class="flex items-start justify-between rounded-lg bg-earth-bg/60 p-3 text-sm">
+              <div>
+                <p class="font-medium text-earth-text">{{ resourceLabel(assignment.cibleId, assignment) }}</p>
+                <p class="text-earth-muted">⏰ {{ assignment.startTime | date:'short' }} - {{ assignment.endTime | date:'short' }}</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button type="button" (click)="editAssignment(i)" class="rounded-lg bg-blue-50 px-3 py-1 text-blue-700 transition-colors hover:bg-blue-100">Modifier</button>
+                <button type="button" (click)="removeAssignment(i)" class="rounded-lg bg-red-50 px-3 py-1 text-red-700 transition-colors hover:bg-red-100">Retirer</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="mt-4 flex flex-col gap-3 pt-4 border-t border-earth-border sm:flex-row justify-end xl:col-span-2">
+          <button type="button" (click)="cancelForm()" class="inline-flex items-center justify-center gap-2 rounded-lg border border-earth-border bg-white px-4 py-2 text-earth-text transition-colors hover:bg-gray-50">Annuler</button>
+          <button type="submit" [disabled]="isSubmitting" class="inline-flex items-center justify-center gap-2 rounded-lg bg-olive-600 px-4 py-2 text-white transition-colors hover:bg-olive-700 disabled:opacity-50">
+            <span class="material-symbols-outlined text-base">{{ editingId ? 'save' : 'route' }}</span>
+            {{ editingId ? 'Enregistrer' : 'Créer la tournée' }}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div *ngIf="selectedDetails" class="fixed inset-0 z-[9998] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm overflow-y-auto">
+    <div class="w-full max-w-3xl rounded-xl border border-earth-border bg-white p-6 shadow-2xl my-auto">
+      <div class="mb-4 flex items-center justify-between">
+        <div>
+          <h3 class="text-xl font-bold text-earth-text">{{ selectedDetails.name }}</h3>
+          <p class="text-sm text-earth-muted">{{ formatStatus(selectedDetails.status) }}</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button (click)="downloadTourReport(selectedDetails.id!)" class="flex h-8 items-center gap-1 rounded-lg bg-olive-100 px-3 text-sm font-bold text-olive-700 transition-colors hover:bg-olive-200">
+            <span class="material-symbols-outlined text-[16px]">picture_as_pdf</span> Rapport
+          </button>
+          <button (click)="closeDetails()" class="flex h-8 w-8 items-center justify-center rounded-lg text-earth-muted transition-colors hover:bg-earth-bg hover:text-earth-text">
+            <span class="material-symbols-outlined">close</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="space-y-3">
+        <!-- 🎯 Nouveau : Résumé de Production (Agrégé) -->
+        <div *ngIf="selectedTourneeRecolte" class="rounded-lg border-2 border-olive-200 bg-olive-50 p-4 shadow-sm">
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="text-sm font-bold uppercase tracking-wider text-olive-800 flex items-center gap-2">
+              <span class="material-symbols-outlined text-base">analytics</span>
+              Résumé de production de la tournée
+            </h4>
+            <span class="rounded-full bg-olive-600 px-3 py-1 text-xs font-bold text-white">
+              Total : {{ selectedTourneeRecolte.quantiteOliveKg | number:'1.1-2' }} kg
+            </span>
+          </div>
+          <p class="text-xs text-olive-700 italic" *ngIf="selectedTourneeRecolte.notesGlobales">
+            "{{ selectedTourneeRecolte.notesGlobales }}"
+          </p>
+          <div class="mt-3 flex items-center gap-4 text-[11px] text-olive-800">
+             <span class="flex items-center gap-1">
+               <span class="material-symbols-outlined text-sm">groups</span>
+               {{ selectedTourneeRecolte.attendance?.length || 0 }} ouvriers présents
+             </span>
+          </div>
+        </div>
+
+        <div class="rounded-lg border border-earth-border bg-earth-bg/30 p-4">
+          <p class="font-semibold text-earth-text">Équipe de la tournée</p>
+          <p class="mt-1 text-sm text-earth-muted" *ngIf="selectedDetails.equipe?.length; else noEquipe">
+            {{ selectedDetails.equipe?.length }} ouvrier(s) mobilisé(s)
+          </p>
+          <ng-template #noEquipe>
+            <p class="mt-1 text-sm text-earth-muted">Aucun ouvrier rattaché via les collectes.</p>
+          </ng-template>
+          <div *ngIf="selectedDetails.equipe?.length" class="mt-3 flex flex-wrap gap-2">
+            <span *ngFor="let membre of selectedDetails.equipe"
+              class="rounded-full border border-earth-border bg-white px-3 py-1 text-xs text-earth-text">
+              {{ membre.nom }}
+            </span>
+          </div>
+        </div>
+
+        <div class="rounded-lg border border-earth-border bg-olive-50/30 p-4">
+          <p class="font-semibold text-earth-text">Ressources communes (Partagées)</p>
+          <div *ngIf="getMachineAffectations(selectedDetails.affectations || []).length; else noShared" class="mt-3 space-y-2">
+            <div *ngFor="let aff of getMachineAffectations(selectedDetails.affectations || [])" class="flex items-center justify-between rounded-lg bg-white p-3 border border-earth-border shadow-sm">
+              <div class="flex items-center gap-3">
+                <span class="material-symbols-outlined text-olive-600">
+                  {{ aff.typeCible === 'MACHINE' ? 'agriculture' : 'person' }}
+                </span>
+                <div>
+                  <p class="font-medium text-earth-text">{{ resourceLabel(aff.cibleId, aff) }}</p>
+                  <p class="text-xs text-earth-muted">
+                    ⏰ {{ aff.startTime | date:'shortTime' }} - {{ aff.endTime | date:'shortTime' }}
+                  </p>
+                </div>
+              </div>
+              <span class="rounded-full px-2 py-1 text-[10px] font-bold"
+                [ngClass]="{
+                  'bg-blue-100 text-blue-700': aff.statutReservation === 'PLANIFIEE',
+                  'bg-green-100 text-green-700': aff.statutReservation === 'CONFIRMEE'
+                }">
+                {{ aff.statutReservation }}
+              </span>
+            </div>
+          </div>
+          <ng-template #noShared>
+            <p class="mt-1 text-sm text-earth-muted">Aucune ressource commune affectée à cette tournée.</p>
+          </ng-template>
+        </div>
+
+        <div *ngFor="let collecte of selectedDetails.collectes" class="rounded-lg border border-earth-border p-4">
+          <div class="flex items-center justify-between mb-2">
+            <p class="font-semibold text-earth-text">{{ collecte.name }}</p>
+            <button (click)="openSummaryModal(collecte, selectedDetails.affectations || [])" class="text-xs font-bold text-olive-600 hover:underline flex items-center gap-1">
+              <span class="material-symbols-outlined text-sm">visibility</span> Bilan complet
+            </button>
+          </div>
+          <p class="text-sm text-earth-muted">🗺️ {{ collecte.localisation }}</p>
+          <p class="text-sm text-earth-muted">{{ collecte.datePrevue }}</p>
+          
+          <div *ngIf="collecte.quantiteRecoltee" class="mt-2 flex items-center gap-2 rounded-lg bg-olive-100/50 p-2 border border-olive-200">
+             <span class="material-symbols-outlined text-sm text-olive-700">eco</span>
+             <span class="text-sm font-bold text-olive-800">Production : {{ collecte.quantiteRecoltee }} kg</span>
+          </div>
+
+          <p class="mt-2 text-sm text-earth-muted">Ouvriers : {{ collecte.equipe?.length || 0 }}</p>
+          <p class="mt-1 text-sm text-earth-muted">Ressources héritées : {{ collecte.inheritedAffectations?.length || 0 }}</p>
+          <p class="text-sm text-earth-muted">Ressources spécifiques : {{ collecte.affectations?.length || 0 }}</p>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div *ngIf="isDeleteModalOpen" class="fixed inset-0 z-[9998] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm">
+    <div class="w-full max-w-md rounded-xl border border-earth-border bg-white p-6 shadow-2xl">
+      <div class="mb-4 flex items-center gap-3">
+        <div class="flex h-10 w-10 items-center justify-center rounded-full bg-red-100 text-red-600">
+          <span class="material-symbols-outlined">warning</span>
+        </div>
+        <h3 class="text-lg font-bold">Confirmer la suppression</h3>
+      </div>
+      <p class="mb-6 text-sm leading-relaxed text-earth-muted">Voulez-vous vraiment supprimer la tournée <span class="font-bold text-earth-text">{{ deleteTarget?.name }}</span> ?</p>
+      <div class="flex justify-end gap-3">
+        <button (click)="cancelDelete()" class="rounded-lg border border-earth-border px-4 py-2 transition-colors hover:bg-gray-50">Annuler</button>
+        <button (click)="confirmDelete()" class="rounded-lg bg-red-600 px-4 py-2 text-white shadow-sm transition-colors hover:bg-red-700">Supprimer</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Modal: Ressources spécifiques d'une collecte ── -->
+  <div *ngIf="showSpecificResourcesModal" class="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm overflow-y-auto">
+    <div class="w-full max-w-2xl rounded-xl border border-earth-border bg-white p-6 shadow-2xl my-auto">
+      <div class="mb-4 flex items-center justify-between">
+        <div>
+          <h3 class="text-xl font-bold text-earth-text">Ressources spécifiques</h3>
+          <p class="text-sm text-earth-muted">Collecte : {{ targetCollecteForResources?.name }}</p>
+        </div>
+        <button (click)="closeSpecificResourcesModal()" class="flex h-8 w-8 items-center justify-center rounded-lg text-earth-muted hover:bg-earth-bg">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div class="space-y-4">
+        <div class="rounded-lg bg-olive-50/30 p-4 border border-olive-100">
+          <p class="text-xs font-semibold text-olive-800 mb-3">Ajouter une ressource exceptionnelle pour cette collecte</p>
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+             <div class="md:col-span-2">
+                <label class="mb-1 block text-[10px] font-bold uppercase text-earth-muted">Ressource</label>
+                <select [formControl]="$any(assignmentForm.get('cibleId'))" class="w-full rounded-lg border border-earth-border bg-white px-3 py-2 text-sm outline-none">
+                  <option value="">-- Sélectionner --</option>
+                  <optgroup label="Machines">
+                    <option *ngFor="let u of unites" [value]="u.id">{{ u.codeUnique }}</option>
+                  </optgroup>
+                  <!-- Les ouvriers ne sont plus sélectionnables ici car ils sont gérés au niveau de la tournée -->
+                </select>
+             </div>
+             <div>
+                <label class="mb-1 block text-[10px] font-bold uppercase text-earth-muted">Début</label>
+                <input type="datetime-local" [formControl]="$any(assignmentForm.get('startTime'))" class="w-full rounded-lg border border-earth-border px-3 py-2 text-sm">
+             </div>
+             <div>
+                <label class="mb-1 block text-[10px] font-bold uppercase text-earth-muted">Fin</label>
+                <input type="datetime-local" [formControl]="$any(assignmentForm.get('endTime'))" class="w-full rounded-lg border border-earth-border px-3 py-2 text-sm">
+             </div>
+          </div>
+          <button type="button" (click)="addSpecificAssignment()" class="mt-3 w-full rounded-lg bg-olive-600 py-2 text-xs text-white hover:bg-olive-700">
+            Ajouter à cette collecte
+          </button>
+        </div>
+
+        <div class="max-h-60 overflow-y-auto space-y-2">
+          <div *ngFor="let aff of specificAssignments; let i = index" class="flex items-center justify-between rounded-lg border border-earth-border p-3 text-sm">
+            <div>
+              <p class="font-medium text-earth-text">{{ resourceLabel(aff.cibleId) }}</p>
+              <p class="text-xs text-earth-muted">⏰ {{ aff.startTime | date:'shortTime' }} - {{ aff.endTime | date:'shortTime' }}</p>
+            </div>
+            <button (click)="removeSpecificAssignment(i)" class="text-red-600 hover:text-red-800">
+              <span class="material-symbols-outlined">delete</span>
+            </button>
+          </div>
+          <p *ngIf="!specificAssignments.length" class="text-center py-4 text-sm text-earth-muted italic">Aucune ressource spécifique.</p>
+        </div>
+      </div>
+
+      <div class="mt-6 flex justify-end gap-3 border-t pt-4">
+        <button (click)="closeSpecificResourcesModal()" class="rounded-lg border border-earth-border px-4 py-2 text-sm">Annuler</button>
+        <button (click)="saveSpecificResources()" class="rounded-lg bg-olive-600 px-4 py-2 text-sm text-white hover:bg-olive-700">Valider les ressources</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── Modal: Bilan complet des ressources (Partagées + Spécifiques) ── -->
+  <div *ngIf="showSummaryModal" class="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm overflow-y-auto">
+    <div class="w-full max-w-lg rounded-xl border border-earth-border bg-white p-6 shadow-2xl my-auto">
+      <div class="mb-5 flex items-center justify-between">
+        <div>
+          <h3 class="text-xl font-bold text-earth-text text-olive-800">Bilan des ressources mobilisées</h3>
+          <p class="text-sm text-earth-muted">Étape : <span class="font-bold text-earth-text">{{ targetCollecteForResources?.name }}</span></p>
+        </div>
+        <button (click)="closeSummaryModal()" class="flex h-8 w-8 items-center justify-center rounded-lg text-earth-muted hover:bg-earth-bg">
+          <span class="material-symbols-outlined">close</span>
+        </button>
+      </div>
+
+      <div class="space-y-6">
+        <!-- Équipe (Ouvriers) -->
+        <div class="space-y-2">
+          <p class="text-xs font-bold uppercase tracking-wider text-earth-muted flex items-center gap-2">
+            <span class="material-symbols-outlined text-sm">groups</span> Équipe (Ouvriers mobilisés)
+          </p>
+          <div *ngIf="getHumanAffectations(summarySharedAssignments || []).length || getHumanAffectations(targetCollecteForResources?.affectations || []).length; else noHumans" class="grid grid-cols-1 gap-2">
+            <div *ngFor="let aff of getHumanAffectations(summarySharedAssignments || [])" class="flex items-center justify-between rounded-lg bg-olive-50/50 p-2 border border-olive-100">
+              <span class="text-xs font-medium text-olive-900">{{ resourceLabel(aff.cibleId, aff) }} (Partagé)</span>
+            </div>
+            <div *ngFor="let aff of getHumanAffectations(targetCollecteForResources?.affectations || [])" class="flex items-center justify-between rounded-lg bg-blue-50/50 p-2 border border-blue-100">
+              <span class="text-xs font-medium text-blue-900">{{ resourceLabel(aff.cibleId, aff) }} (Spécifique)</span>
+            </div>
+          </div>
+          <ng-template #noHumans>
+            <p class="text-xs text-earth-muted italic p-2">Aucun ouvrier rattaché.</p>
+          </ng-template>
+        </div>
+
+        <!-- Ressources de la Tournée (Partagées) -->
+        <div class="space-y-2">
+          <p class="text-xs font-bold uppercase tracking-wider text-earth-muted flex items-center gap-2">
+            <span class="material-symbols-outlined text-sm">agriculture</span> Unités Partagées (Héritées de la tournée)
+          </p>
+          <div *ngIf="getMachineAffectations(summarySharedAssignments || []).length; else noShared" class="grid grid-cols-1 gap-2">
+            <div *ngFor="let aff of getMachineAffectations(summarySharedAssignments || [])" class="flex items-center justify-between rounded-lg bg-olive-50/50 p-3 border border-olive-100">
+              <span class="text-sm font-medium text-olive-900">{{ resourceLabel(aff.cibleId, aff) }}</span>
+              <span class="text-xs text-olive-700 italic">Prévu : {{ aff.startTime | date:'shortTime' }}</span>
+            </div>
+          </div>
+          <ng-template #noShared>
+            <p class="text-xs text-earth-muted italic p-2">Aucune unité partagée.</p>
+          </ng-template>
+        </div>
+
+        <!-- Ressources Exceptionnelles (Spécifiques) -->
+        <div class="space-y-2">
+          <p class="text-xs font-bold uppercase tracking-wider text-earth-muted flex items-center gap-2">
+            <span class="material-symbols-outlined text-sm">stars</span> Unités Spécifiques (À cette collecte)
+          </p>
+          <div *ngIf="getMachineAffectations(targetCollecteForResources?.affectations || []).length; else noSpec" class="grid grid-cols-1 gap-2">
+            <div *ngFor="let aff of getMachineAffectations(targetCollecteForResources?.affectations || [])" class="flex items-center justify-between rounded-lg bg-blue-50/50 p-3 border border-blue-100">
+              <span class="text-sm font-medium text-blue-900">{{ resourceLabel(aff.cibleId, aff) }}</span>
+              <span class="text-xs text-blue-700 italic">{{ aff.startTime | date:'shortTime' }}</span>
+            </div>
+          </div>
+          <ng-template #noSpec>
+            <p class="text-xs text-earth-muted italic p-2">Aucune unité spécifique.</p>
+          </ng-template>
+        </div>
+
+        <!-- Total -->
+        <div class="rounded-xl bg-earth-bg/50 p-4 border border-earth-border">
+          <div class="flex items-center justify-between">
+            <p class="text-sm font-bold text-earth-text">Total Mobilisé</p>
+            <div class="flex gap-2">
+              <span class="rounded-full bg-olive-600 px-3 py-1 text-[10px] font-bold text-white">
+                {{ getHumanAffectations(summarySharedAssignments || []).length + getHumanAffectations(targetCollecteForResources?.affectations || []).length }} Ouvrier(s)
+              </span>
+              <span class="rounded-full bg-blue-600 px-3 py-1 text-[10px] font-bold text-white">
+                {{ getMachineAffectations(summarySharedAssignments || []).length + getMachineAffectations(targetCollecteForResources?.affectations || []).length }} Unité(s)
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-6 flex justify-end">
+        <button (click)="closeSummaryModal()" class="rounded-lg bg-olive-600 px-6 py-2 text-sm font-bold text-white hover:bg-olive-700 shadow-sm transition-all">
+          Compris
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+<!-- Refreshed template -->

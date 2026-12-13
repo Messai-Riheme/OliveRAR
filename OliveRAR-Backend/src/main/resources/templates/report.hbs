@@ -1,0 +1,116 @@
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html xmlns="http://www.w3.org/1999/xhtml">
+<head>
+    <meta charset="UTF-8" />
+    <title>Rapport de Tournée - {{tourCode}}</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; color: #3d3225; line-height: 1.6; padding: 20px; background-color: #faf8f4; }
+        .container { max-width: 800px; margin: 0 auto; background: white; padding: 40px; border-radius: 12px; border: 1px solid #d6ceb8; }
+        .header { text-align: center; border-bottom: 3px solid #8a9e3a; padding-bottom: 20px; margin-bottom: 30px; }
+        .header h1 { color: #8a9e3a; margin: 0; font-size: 28px; letter-spacing: 1px; }
+        .info-grid { margin-bottom: 30px; background: #f4f6e8; padding: 20px; border-radius: 8px; border: 1px solid #dde4b0; }
+        .info-table { width: 100%; border: none; }
+        .info-table td { border: none; padding: 5px 0; }
+        .section-title { background: #5f6e27; color: white; padding: 10px 15px; border-radius: 6px; margin-top: 30px; margin-bottom: 15px; font-weight: bold; font-size: 16px; text-transform: uppercase; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 25px; background: white; }
+        th, td { border: 1px solid #d6ceb8; padding: 14px; text-align: left; }
+        th { background-color: #f0ece3; color: #3d3225; font-weight: 700; font-size: 13px; text-transform: uppercase; }
+        .statut-PRESENT, .statut-OK { color: #166534; font-weight: bold; }
+        .statut-ABSENT, .statut-PROBLEME { color: #991b1b; font-weight: bold; }
+        .statut-RETARD { color: #c47c18; font-weight: bold; }
+        .footer { margin-top: 50px; text-align: center; font-size: 12px; color: #8c7d62; border-top: 1px solid #d6ceb8; padding-top: 20px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>RAPPORT DE TOURNÉE</h1>
+            <p>OliveRAR - Gestion de Récolte</p>
+        </div>
+
+        <div class="info-grid">
+            <table class="info-table">
+                <tr>
+                    <td width="50%"><strong>Code Tournée :</strong> {{tourCode}}</td>
+                    <td width="50%"><strong>Date :</strong> {{date}}</td>
+                </tr>
+                <tr>
+                    <td><strong>Chef de Récolte :</strong> {{chefNom}}</td>
+                    <td><strong>Production Totale :</strong> {{production.quantite}} {{production.unite}}</td>
+                </tr>
+            </table>
+        </div>
+
+        {{#each collectes}}
+        <div class="section-title">VERGER : {{vergerNom}} ({{localisation}})</div>
+        
+        {{#if aRecolte}}
+        <div style="margin-bottom: 15px; font-weight: bold; color: #5f6e27;">
+            Production enregistrée : {{quantite}} kg
+        </div>
+
+        {{#if presences.length}}
+        <h4 style="color: #3d3225; margin-bottom: 10px; margin-top: 20px;">Présence des ouvriers</h4>
+        <table>
+            <thead>
+                <tr>
+                    <th>Nom de l'Ouvrier</th>
+                    <th>Statut</th>
+                    <th>Heure de Pointage</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#each presences}}
+                <tr>
+                    <td>{{nom}}</td>
+                    <td><span class="statut-{{statut}}">{{statut}}</span></td>
+                    <td>{{heure}}</td>
+                </tr>
+                {{/each}}
+            </tbody>
+        </table>
+        {{/if}}
+
+        {{#if materiel.length}}
+        <h4 style="color: #3d3225; margin-bottom: 10px; margin-top: 20px;">Vérification du matériel</h4>
+        <table>
+            <thead>
+                <tr>
+                    <th>Ressource / Unité</th>
+                    <th>État Global</th>
+                    <th>Notes / Incidents</th>
+                </tr>
+            </thead>
+            <tbody>
+                {{#each materiel}}
+                <tr>
+                    <td>{{nom}}</td>
+                    <td><span class="statut-{{etat}}">{{etat}}</span></td>
+                    <td>{{note}}</td>
+                </tr>
+                {{/each}}
+            </tbody>
+        </table>
+        {{/if}}
+
+        {{#if notes}}
+        <h4 style="color: #3d3225; margin-bottom: 10px; margin-top: 20px;">Notes et incidents</h4>
+        <div style="background: #fff; border: 1px solid #d6ceb8; padding: 15px; border-radius: 6px; font-size: 14px; margin-bottom: 20px;">
+            {{notes}}
+        </div>
+        {{/if}}
+        
+        {{else}}
+        <div style="background: #fdfcf8; border: 1px dashed #d6ceb8; padding: 20px; text-align: center; border-radius: 6px; color: #8c7d62; font-style: italic; margin-bottom: 20px;">
+            Ce verger n'a pas encore été récolté.
+        </div>
+        {{/if}}
+        {{/each}}
+
+        <div class="footer">
+            Document généré automatiquement par OliveRAR Platform le {{date}}.<br />
+            © 2026 Cooperative Agricole - Tous droits réservés.
+        </div>
+    </div>
+</body>
+</html>
