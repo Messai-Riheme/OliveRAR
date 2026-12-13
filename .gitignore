@@ -1,3 +1,13 @@
 
 # IDE
 .idea/
+
+# Deploiement Nginx : secrets, journaux et fichiers temporaires
+deploy/nginx/conf/ssl/
+deploy/nginx/logs/*
+!deploy/nginx/logs/.gitkeep
+deploy/nginx/temp/
+deploy/nginx/*_temp/
+
+# Fichiers temporaires Office
+~$*

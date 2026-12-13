@@ -86,7 +86,8 @@ export class VergerMapComponent implements AfterViewInit, OnChanges, OnDestroy {
 
     const leafletModule = await import('leaflet');
     await import('leaflet.markercluster');
-    this.leaflet = leafletModule;
+    // Leaflet est un module UMD : en build de production l'API se trouve sur `default`
+    this.leaflet = ((leafletModule as unknown as { default?: typeof Leaflet }).default ?? leafletModule) as typeof Leaflet;
   }
 
   private initializeMap(): void {

@@ -1,9 +1,16 @@
 import { HttpErrorResponse, HttpInterceptorFn } from '@angular/common/http';
-import { inject } from '@angular/core';
+import { isPlatformServer } from '@angular/common';
+import { inject, PLATFORM_ID } from '@angular/core';
 import { Router } from '@angular/router';
-import { catchError, throwError } from 'rxjs';
+import { EMPTY, catchError, throwError } from 'rxjs';
 
 export const authTokenInterceptor: HttpInterceptorFn = (req, next) => {
+  // Rendu côté serveur / pré-rendu : l'API (chemin relatif /api) n'est pas joignable et il n'y a pas de session.
+  // On ne lance donc aucun appel ; la page se charge réellement dans le navigateur.
+  if (isPlatformServer(inject(PLATFORM_ID)) && req.url.startsWith('/')) {
+    return EMPTY;
+  }
+
   if (typeof localStorage === 'undefined') {
     return next(req);
   }

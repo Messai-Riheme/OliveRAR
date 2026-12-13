@@ -1,0 +1,88 @@
+﻿Tests de validation du deploiement - 2026-12-13 17:52:12
+
+==== S1a. Redirection HTTP -> HTTPS (attendu : 301 + Location https) ====
+HTTP/1.1 301 Moved Permanently
+Server: nginx
+Date: Sun, 13 Dec 2026 16:52:12 GMT
+Content-Type: text/html
+Content-Length: 162
+Connection: keep-alive
+Location: https://localhost:8443/login/
+
+
+==== S1b. Versions TLS (attendu : TLS 1.2 et 1.3 acceptes, TLS 1.1 refuse) ====
+tls1_1 -> 54E10000:error:0A0000BF:SSL routines:tls_setup_handshake:no protocols available:../openssl-3.2.1/ssl/statem/statem_lib.c:153:
+tls1_2 -> Protocol  : TLSv1.2
+tls1_3 -> Protocol  : TLSv1.3
+
+==== S3. Signature masquee + en-tetes de securite (page d'accueil) ====
+HTTP/1.1 200 OK
+Server: nginx
+Date: Sun, 13 Dec 2026 16:52:13 GMT
+Content-Type: text/html
+Content-Length: 48385
+Last-Modified: Sun, 13 Dec 2026 16:43:53 GMT
+Connection: keep-alive
+Vary: Accept-Encoding
+ETag: "6b1ecb49-bd01"
+Cache-Control: no-cache
+X-Frame-Options: DENY
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=()
+Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://nominatim.openstreetmap.org; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Accept-Ranges: bytes
+
+
+==== S6. Fichiers sensibles (attendu : 404) ====
+/.env                        -> HTTP 404
+/.git/config                 -> HTTP 404
+/application.properties      -> HTTP 404
+/pom.xml                     -> HTTP 404
+/server.log                  -> HTTP 404
+/actuator/health             -> HTTP 404
+/.idea/misc.xml              -> HTTP 404
+
+==== S7. Endpoints IA non exposes (attendu : 403) ====
+/api/ai/planning -> HTTP 403
+
+==== S4. Methodes HTTP interdites (attendu : 405) ====
+TRACE -> HTTP 405
+CONNECT -> HTTP 405
+
+==== S2. Rate limiting sur /api/auth/login (20 tentatives rapides, mauvais mot de passe) ====
+Codes recus : 401 401 401 401 401 401 429 429 429 429 429 429 429 429 429 429 429 429 429 429
+  401 (accepte, mauvais mot de passe) : 6
+  429 (bloque par le rate limiting)   : 14
+
+==== Fonctionnement : l'API repond a travers le proxy (attendu : 401 sans jeton) ====
+GET /api/verger sans jeton -> HTTP 401
+
+==== P1. Compression gzip ====
+Fichier main-Q5NBYWWS.js : sans compression = 19896 octets ; avec gzip = 6096 octets
+HTTP/1.1 200 OK
+Server: nginx
+Date: Sun, 13 Dec 2026 16:52:15 GMT
+Content-Type: application/javascript
+Last-Modified: Sun, 13 Dec 2026 16:43:53 GMT
+Connection: keep-alive
+Vary: Accept-Encoding
+ETag: W/"6b1ecb49-4db8"
+Cache-Control: public, max-age=31536000, immutable
+X-Frame-Options: DENY
+X-Content-Type-Options: nosniff
+Referrer-Policy: strict-origin-when-cross-origin
+Permissions-Policy: geolocation=(self), camera=(), microphone=(), payment=()
+Content-Security-Policy: default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' data: https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://nominatim.openstreetmap.org; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'
+Content-Encoding: gzip
+
+
+==== P2. HTTP/2 ====
+Negociation ALPN : ALPN protocol: h2   (h2 = HTTP/2)
+
+==== P5. Cache navigateur (fichier a nom hache -> 1 an ; index -> no-cache) ====
+[main-Q5NBYWWS.js]  Cache-Control: public, max-age=31536000, immutable
+[/login]  Cache-Control: no-cache
+
+==== Isolation du backend (attendu : 127.0.0.1:8080, pas 0.0.0.0) ====
+  TCP    127.0.0.1:8080         0.0.0.0:0              LISTENING       2628
